@@ -41,7 +41,7 @@ Para probar con varios jugadores, abre la web en varias pestañas o en el móvil
 1. Sube esta carpeta a un repositorio de GitHub (puede ser privado).
 2. Entra en [render.com](https://render.com) con tu cuenta de GitHub.
 3. **New → Blueprint**, elige el repositorio y acepta. Render lee `render.yaml` y crea el servicio web gratuito.
-   - Alternativa manual: **New → Web Service**, runtime Node, build `npm ci`, start `npm start`, plan Free, health check `/healthz`.
+   - Alternativa manual: **New → Web Service**, runtime Node, build `npm install`, start `npm start`, plan Free, health check `/healthz`.
 4. En un par de minutos tendrás una dirección del tipo `https://nuestro-jinxed.onrender.com`. Pasadla al grupo y a jugar.
 
 Cada vez que hagáis `git push`, Render vuelve a desplegar solo.
