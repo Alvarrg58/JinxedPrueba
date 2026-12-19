@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Nuestro Jinxed</title>
+  <meta name="description" content="Juego multijugador: escribe todas las respuestas que puedas antes de que acabe el tiempo. Cuanto más rara, más puntos.">
+  <meta name="theme-color" content="#1b1033">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header class="top">
+    <a class="logo" href="/" aria-label="Inicio">Nuestro <span>Jinxed</span></a>
+    <div class="top-right">
+      <span id="room-chip" class="room-chip" hidden></span>
+      <span id="net" class="net" title="Conexión"></span>
+    </div>
+  </header>
+  <main id="app" aria-live="polite"></main>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <noscript>Necesitas activar JavaScript para jugar.</noscript>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
