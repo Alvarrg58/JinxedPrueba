@@ -9,6 +9,7 @@ Nuestra versión de Jinxed: sale una consigna («Nombra un bioma de Minecraft»)
 - «¡Ya terminé!»: si todos lo pulsan, la ronda acaba antes.
 - Podio final con premios: mejor respuesta, más respuestas únicas, más veces Jinxed y más respuestas válidas.
 - Si se te cae la conexión, vuelves a la partida con tus puntos (90 s de margen).
+- Sonidos y animaciones: teclado mecánico al escribir, acordes que crecen con la rareza y con el combo de aciertos seguidos, «boing» de Jinx, cuenta atrás, reloj en los últimos segundos, fanfarria y confeti en el podio, y cortinillas entre pantallas. Botón de silencio y volumen arriba a la derecha.
 
 ## Cómo está hecho
 
@@ -18,7 +19,7 @@ Nuestra versión de Jinxed: sale una consigna («Nombra un bioma de Minecraft»)
 | `server/game.js` | Salas, rondas, puntuación, Jinx, mejor jugada y podio. El servidor manda en todo: el tiempo, las fases y los puntos. |
 | `server/bank.js` | Carga el banco y comprueba si una respuesta vale (normaliza el texto, acepta plurales, alias y erratas). |
 | `server/moderation.js` + `blocklist.txt` | Filtro de apodos. Añadid palabras a `blocklist.txt` cuando haga falta. |
-| `public/` | El cliente: HTML, CSS y JavaScript sin frameworks. |
+| `public/` | El cliente: HTML, CSS y JavaScript sin frameworks. `sfx.js` sintetiza todos los sonidos con Web Audio (no hay archivos de audio) y `fx.js` hace las partículas, el confeti y las transiciones. |
 | `data/bank.json` | El banco de respuestas. **Solo lo lee el servidor**; el navegador nunca lo recibe, así que no se puede hacer trampa mirando el código. |
 | `tools/export_bank.py` | Convierte el Excel de la hoja «Banco de respuestas» en `data/bank.json`. |
 | `test/simulate.js` | Prueba automática: juega una partida con 3 bots y comprueba puntos, Jinx, mejor jugada y reconexión. |

@@ -41,7 +41,7 @@ for (const cat of bank.categories) for (const p of cat.prompts) p.answers.forEac
 console.log(`${fallos ? '⚠' : '✓'} ${total - fallos}/${total} respuestas del banco se reconocen a sí mismas`);
 
 // ---------- 2. Partida simulada ----------
-const srv = spawn(process.execPath, [path.join(RAIZ, 'server', 'index.js')], { env: { ...process.env, PORT: String(PORT) }, stdio: ['ignore', 'pipe', 'inherit'] });
+const srv = spawn(process.execPath, [path.join(RAIZ, 'server', 'index.js')], { env: { ...process.env, PORT: String(PORT), REVEAL_MIN_MS: '0' }, stdio: ['ignore', 'pipe', 'inherit'] });
 await new Promise(res => srv.stdout.on('data', d => { if (String(d).includes('escuchando')) res(); }));
 
 class Bot {
@@ -91,8 +91,16 @@ try {
   assert.equal(ana.state.settings.roundTime, 20);
   ana.send({ t: 'start_match' });
 
+  let dani = null;
   for (let ronda = 1; ronda <= 3; ronda++) {
     await ana.until(s => s.phase === 'playing' && s.round.n === ronda);
+    if (ronda === 2) {
+      // Dani entra a mitad de partida y no hace nada: no debe bloquear «¡Ya terminé!».
+      dani = new Bot('Dani');
+      await dani.open();
+      dani.send({ t: 'join_room', code, name: 'Dani' });
+      await ana.until(s => s.players.length === 4);
+    }
     const texto = ana.state.round.prompt;
     const p = bank.categories.find(c => c.id === 'minecraft').prompts.find(x => x.text === texto);
     const porRareza = r => p.answers.filter(a => a.r === r);
@@ -120,6 +128,7 @@ try {
     assert.ok(['Ana', 'Ana 2'].includes(s.reveal.best.name));
     assert.ok(ana.feedback.some(f => f.cid === 3 && f.status === 'repeated'));
     assert.ok(cris.feedback.some(f => f.cid === 2 && f.status === 'invalid'));
+    if (ronda === 2) console.log('✓ un jugador inactivo no bloquea «¡Ya terminé!»');
     console.log(`✓ ronda ${ronda}: «${texto}» · Jinx en «${comun.a}» · mejor jugada ${s.reveal.best.name} con «${s.reveal.best.answer}» · Ana +${fila('Ana').roundPoints}`);
     // El estado de Ben nunca contiene el banco.
     assert.ok(JSON.stringify(ben.state).length < 20000, 'el estado no filtra el banco');
@@ -146,7 +155,7 @@ try {
   await ana.until(s => s.phase === 'lobby' && s.players.every(p => p.score === 0));
   console.log('✓ «Jugar otra vez» vuelve a la sala con los marcadores a cero');
   console.log('\nTodo correcto.');
-  for (const b of [ana, ben, cris]) b.ws.close();
+  for (const b of [ana, ben, cris, dani]) b?.ws.close();
 } catch (e) {
   console.error('\n✗', e.message);
   process.exitCode = 1;

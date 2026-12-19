@@ -6,6 +6,7 @@ import { cleanName } from './moderation.js';
 export const CONFIG = {
   introMs: 4000,          // cuenta atrás antes de cada ronda
   revealMs: 25000,        // tiempo en la pantalla de resultados antes de seguir solo
+  revealMinMs: Number(process.env.REVEAL_MIN_MS ?? 7000),     // el anfitrión no puede pasar de ronda antes de esto (para que dé tiempo a mirar)
   graceMs: 90000,         // tiempo para reconectar antes de sacar a un jugador
   emptyRoomMs: 10 * 60000,
   maxPlayers: 20,
@@ -52,6 +53,7 @@ class Player {
   resetGame() {
     this.score = 0;
     this.done = false;
+    this.activeRound = 0; // última ronda en la que envió algo o pulsó «¡Ya terminé!»
     this.stats = { jinxed: 0, unique: 0, sent: 0, best: null };
   }
 }
@@ -144,12 +146,13 @@ class Room {
       case 'mark_done':
         if (this.phase === 'playing') {
           player.done = true;
+          player.activeRound = this.round.n;
           this.checkAllDone();
           this.broadcast();
         }
         break;
       case 'next_round':
-        if (esHost && this.phase === 'reveal') this.advance();
+        if (esHost && this.phase === 'reveal' && Date.now() >= this.reveal.nextAt) this.advance();
         break;
       case 'play_again':
         if (esHost && this.phase === 'podium') this.backToLobby();
@@ -183,7 +186,10 @@ class Room {
       : this.bank.categories.filter(c => c.id === this.settings.category);
     const todas = cats.flatMap(cat => cat.prompts.map(prompt => ({ cat, prompt })));
     this.plan = barajar(todas).slice(0, this.settings.rounds);
-    for (const p of this.players.values()) p.resetGame();
+    for (const p of this.players.values()) {
+      p.resetGame();
+      if (p.connected) p.activeRound = 1; // en la primera ronda cuentan todos los que están
+    }
     this.podium = null;
     this.startRound(1);
   }
@@ -223,6 +229,7 @@ class Room {
       return enviar(player.ws, { t: 'answer_feedback', cid, status: 'late', text: texto });
     }
     if (!texto) return;
+    player.activeRound = r.n;
     const lista = r.subs.get(player.id) || [];
     if (lista.length >= CONFIG.maxAnswersPerRound) {
       return enviar(player.ws, { t: 'answer_feedback', cid, status: 'limit', text: texto });
@@ -241,9 +248,15 @@ class Room {
     this.broadcast(); // los demás ven cuántas respuestas lleva cada uno
   }
 
+  // ¿Juega de verdad? Conectado y con actividad en esta ronda o en la anterior.
+  // Así, alguien que se ha ido a por un vaso de agua no bloquea «¡Ya terminé!».
+  isActive(p) {
+    return p.connected && this.round && p.activeRound >= this.round.n - 1;
+  }
+
   checkAllDone() {
     if (this.phase !== 'playing') return;
-    const activos = [...this.players.values()].filter(p => p.connected);
+    const activos = [...this.players.values()].filter(p => this.isActive(p));
     if (activos.length > 0 && activos.every(p => p.done)) this.endRound();
   }
 
@@ -314,6 +327,7 @@ class Room {
       missed: nadie,
       totalAnswers: answers.length,
       endsAt: Date.now() + CONFIG.revealMs,
+      nextAt: Date.now() + CONFIG.revealMinMs,
     };
     this.phase = 'reveal';
     this.timer = setTimeout(() => this.advance(), CONFIG.revealMs);
@@ -380,6 +394,7 @@ class Room {
         score: p.score,
         connected: p.connected,
         done: p.done,
+        active: this.phase === 'playing' ? !!this.isActive(p) : true,
         count: r ? (r.subs.get(p.id)?.length ?? 0) : 0,
       })),
     };
