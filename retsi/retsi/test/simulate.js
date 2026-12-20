@@ -85,10 +85,12 @@ try {
   console.log(`✓ sala ${code} con 3 jugadores`);
 
   // Un no-anfitrión no puede cambiar ajustes.
-  ben.send({ t: 'update_settings', category: 'mix', rounds: 10, roundTime: 60 });
-  ana.send({ t: 'update_settings', category: 'minecraft', rounds: 3, roundTime: 20 });
+  ben.send({ t: 'update_settings', categories: ['anime'], rounds: 10, roundTime: 60 });
+  ana.send({ t: 'update_settings', categories: ['minecraft', 'no-existe'], rounds: 3, roundTime: 20 });
   await ana.until(s => s.settings.rounds === 3);
   assert.equal(ana.state.settings.roundTime, 20);
+  assert.deepEqual(ana.state.settings.categories, ['minecraft']);
+  ana.send({ t: 'update_settings', categories: [] });
   ana.send({ t: 'start_match' });
 
   let dani = null;

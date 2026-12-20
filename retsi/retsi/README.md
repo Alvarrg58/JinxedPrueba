@@ -1,8 +1,9 @@
-# Retsi · v0.3
+# Retsi · v0.4
 
 Nuestro juego, inspirado en Jinxed: sale una consigna («Nombra un bioma de Minecraft») y todos los jugadores escriben a la vez todas las respuestas que se les ocurran. Cuanto más rara la respuesta, más puntos. Si dos personas ponen la misma, **¡Jinx!**, y se reparten los puntos.
 
-- 9 categorías, 360 consignas y 33.324 respuestas con 5 rarezas (Común 1000 · Poco común 2000 · Rara 3000 · Épica 5000 · Primordial 8000).
+- 8 categorías (Minecraft, Star Wars, Anime, Videojuegos, Superhéroes, Geografía, Historia y Videojuegos RTS), 303 consignas y 28.212 respuestas con 5 rarezas (Común 1000 · Poco común 2000 · Rara 3000 · Épica 5000 · Primordial 8000).
+- El anfitrión elige una o varias categorías; las rondas se reparten entre ellas por turnos.
 - Salas privadas con código de 5 letras y enlace de invitación, hasta 20 jugadores.
 - Se aceptan tildes, mayúsculas, plurales, alias y erratas de una letra. Las respuestas inválidas no restan.
 - Mejor jugada: la respuesta única más valiosa de la ronda suma +500.
@@ -10,7 +11,9 @@ Nuestro juego, inspirado en Jinxed: sale una consigna («Nombra un bioma de Mine
 - Podio final con premios: mejor respuesta, más respuestas únicas, más veces Jinxed y más respuestas válidas.
 - Si se te cae la conexión, vuelves a la partida con tus puntos (90 s de margen).
 - Avatares de cuerpo completo, estilo chibi friki y totalmente personalizables: 12 tonos de piel (también orco, alienígena, androide…), 10 peinados, 10 ojos, 9 bocas, 11 extras para la cara, 6 orejas, 12 cascos y sombreros, 10 trajes, 6 piernas, 5 calzados, 7 cosas a la espalda, 12 objetos y 7 mascotas, con colores de pelo, principal y de acento. Todo son diseños propios dibujados en SVG (`public/avatar.js`), sin personajes con derechos de autor. Se ven en la sala, en la ronda, en los resultados y en el podio.
-- Sonidos y animaciones: teclado mecánico al escribir, acordes que crecen con la rareza y con el combo de aciertos seguidos, «boing» de Jinx, cuenta atrás, reloj en los últimos segundos, fanfarria y confeti en el podio, y cortinillas entre pantallas. Botón de silencio y volumen arriba a la derecha.
+- Durante la partida, a la derecha hay un perro haciendo el «six seven» (haz clic en él) y a la izquierda una tragaperras con fichas de mentira. Ninguno influye en la partida; las fichas se guardan en el navegador.
+- Botón «Salir» en la cabecera en cualquier momento (con confirmación si hay partida en marcha). El logo también vuelve al inicio.
+- Sonidos y animaciones: teclado mecánico al escribir, acordes que crecen con la rareza y con el combo de aciertos seguidos, «boing» de Jinx, cuenta atrás, reloj en los últimos segundos, fanfarria y confeti en el podio, cortinillas entre pantallas, racha «en llamas», anuncios al llegar a 5, 10, 15… respuestas, latido y viñeta roja en los últimos segundos, onda expansiva al empezar cada ronda y flechas cuando subes o bajas en la clasificación. Botón de silencio y volumen arriba a la derecha.
 
 ## Cómo está hecho
 
@@ -65,7 +68,7 @@ Cada vez que hagáis `git push`, Render vuelve a desplegar solo.
 
 Mensajes JSON con un campo `t`.
 
-**Cliente → servidor:** `create_room {name, avatar}` · `join_room {code, name, avatar}` o `{code, playerId, token}` para reconectar · `update_settings {category, rounds, roundTime}` · `start_match` · `submit_answer {text, cid}` · `mark_done` · `next_round` · `kick_player {playerId}` · `update_avatar {avatar}` · `play_again` · `leave` · `ping`.
+**Cliente → servidor:** `create_room {name, avatar}` · `join_room {code, name, avatar}` o `{code, playerId, token}` para reconectar · `update_settings {categories: [ids], rounds, roundTime}` · `start_match` · `submit_answer {text, cid}` · `mark_done` · `next_round` · `kick_player {playerId}` · `update_avatar {avatar}` · `play_again` · `leave` · `ping`.
 
 **Servidor → cliente:** `welcome {code, playerId, token}` · `room_state` (estado completo y personalizado para cada jugador) · `answer_feedback {cid, status: valid | invalid | repeated | late | limit}` · `error {msg}` · `kicked` · `pong`.
 
@@ -84,4 +87,3 @@ Cuando esto funcione bien con el grupo, el plan es pasarlo a **Cloudflare Worker
 - Salas públicas y emparejamiento rápido.
 - Sonidos y animaciones al revelar.
 - Modo «solo» contra el reloj.
-- Elegir varias categorías a la vez.

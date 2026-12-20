@@ -280,6 +280,95 @@ export const sfx = {
       ruido(t + i / 22, 0.05, 0.1 + k * 0.3, { freq: 900 + k * 600, q: 0.8 });
     }
   },
+
+  // ---------- v0.4: más sonidos ----------
+  // Racha en llamas: barrido ascendente con chispas.
+  fire() {
+    if (!listo()) return;
+    const t = ctx.currentTime;
+    ruido(t, 0.5, 0.35, { tipo: 'bandpass', freq: 400, hasta: 3000, q: 0.8, ataque: 0.05 });
+    [60, 64, 67, 72, 76].forEach((n, i) => osc('sawtooth', nota(n + 12), t + i * 0.04, 0.18, 0.05));
+  },
+  // Hito (5, 10, 15… respuestas): golpe + acorde brillante.
+  milestone(nivel = 1) {
+    if (!listo()) return;
+    const t = ctx.currentTime;
+    osc('sine', 70, t, 0.35, 0.6, master, { glide: 40 });
+    ruido(t, 0.25, 0.4, { tipo: 'highpass', freq: 3000, ataque: 0.005 });
+    const base = 72 + Math.min(nivel, 4) * 2;
+    [0, 4, 7, 12, 16].forEach((k, i) => campana(nota(base + k), t + 0.05 + i * 0.05, 0.5, 0.18));
+  },
+  // Latido en los últimos segundos.
+  heartbeat() {
+    if (!listo()) return;
+    const t = ctx.currentTime;
+    osc('sine', 62, t, 0.12, 0.7, master, { glide: 45 });
+    osc('sine', 55, t + 0.16, 0.14, 0.55, master, { glide: 40 });
+  },
+  // ¡YA!: golpe grave con platillo.
+  slam() {
+    if (!listo()) return;
+    const t = ctx.currentTime;
+    osc('sine', 110, t, 0.5, 0.8, master, { glide: 35 });
+    osc('square', 55, t, 0.2, 0.2, master);
+    ruido(t, 0.6, 0.45, { tipo: 'highpass', freq: 2500, ataque: 0.003 });
+  },
+  rankUp() {
+    if (!listo()) return;
+    const t = ctx.currentTime;
+    [72, 76, 79, 84, 88].forEach((n, i) => osc('square', nota(n), t + i * 0.045, 0.09, 0.07));
+    campana(nota(96), t + 0.24, 0.4, 0.2);
+  },
+  rankDown() {
+    if (!listo()) return;
+    const t = ctx.currentTime;
+    [76, 72, 67].forEach((n, i) => osc('triangle', nota(n), t + i * 0.07, 0.12, 0.15));
+  },
+  // Tragaperras
+  lever() {
+    if (!listo()) return;
+    const t = ctx.currentTime;
+    ruido(t, 0.08, 0.5, { freq: 900, q: 2 });
+    osc('sine', 300, t, 0.15, 0.3, master, { glide: 120 });
+    ruido(t + 0.12, 0.05, 0.35, { freq: 2500, q: 4 });
+  },
+  reelTick() {
+    if (!listo()) return;
+    ruido(ctx.currentTime, 0.015, 0.18, { freq: rnd(3000, 4500), q: 8 });
+  },
+  reelStop(i = 0) {
+    if (!listo()) return;
+    const t = ctx.currentTime;
+    osc('sine', 160 - i * 15, t, 0.1, 0.5, master, { glide: 80 });
+    ruido(t, 0.04, 0.4, { freq: 1500, q: 2 });
+  },
+  coins(n = 8) {
+    if (!listo()) return;
+    const t = ctx.currentTime;
+    for (let i = 0; i < n; i++) {
+      const d = t + i * 0.055 + rnd(0, 0.02);
+      osc('square', nota(rnd(86, 96) | 0), d, 0.06, 0.06);
+      osc('sine', nota(rnd(94, 100) | 0), d + 0.02, 0.08, 0.08);
+    }
+  },
+  jackpot() {
+    if (!listo()) return;
+    const t = ctx.currentTime;
+    const mel = [72, 76, 79, 84, 79, 84, 88, 91];
+    mel.forEach((n, i) => { osc('square', nota(n), t + i * 0.09, 0.12, 0.08); campana(nota(n + 12), t + i * 0.09, 0.2, 0.1); });
+    this.coins(20);
+    ruido(t + 0.7, 0.8, 0.25, { tipo: 'highpass', freq: 5000 });
+  },
+  // Perro: ladrido corto sintetizado.
+  woof() {
+    if (!listo()) return;
+    const t = ctx.currentTime;
+    const f = ctx.createBiquadFilter();
+    f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 1.5; f.connect(master);
+    osc('sawtooth', 420, t, 0.12, 0.4, f, { glide: 230 });
+    osc('square', 210, t, 0.1, 0.15, f, { glide: 140 });
+    ruido(t, 0.08, 0.2, { freq: 1200, q: 1 });
+  },
   // Fanfarria del podio.
   fanfare() {
     if (!listo()) return;

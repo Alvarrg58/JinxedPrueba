@@ -68,7 +68,7 @@ class Room {
     this.players = new Map();
     this.hostId = null;
     this.phase = 'lobby';
-    this.settings = { category: 'mix', rounds: 5, roundTime: 30 };
+    this.settings = { categories: this.bank.categories.map(c => c.id), rounds: 5, roundTime: 30 };
     this.plan = [];
     this.round = null;
     this.reveal = null;
@@ -177,8 +177,12 @@ class Room {
   }
 
   updateSettings(msg) {
-    const cats = new Set(['mix', ...this.bank.categories.map(c => c.id)]);
-    if (cats.has(msg.category)) this.settings.category = msg.category;
+    // Varias categorías a la vez: una lista de ids válidos, nunca vacía.
+    const validas = this.bank.categories.map(c => c.id);
+    if (Array.isArray(msg.categories)) {
+      const elegidas = validas.filter(id => msg.categories.includes(id));
+      if (elegidas.length) this.settings.categories = elegidas;
+    }
     if (CONFIG.roundsOptions.includes(msg.rounds)) this.settings.rounds = msg.rounds;
     if (CONFIG.timeOptions.includes(msg.roundTime)) this.settings.roundTime = msg.roundTime;
     this.broadcast();
@@ -187,11 +191,14 @@ class Room {
   // ---------- partida ----------
 
   startMatch() {
-    const cats = this.settings.category === 'mix'
-      ? this.bank.categories
-      : this.bank.categories.filter(c => c.id === this.settings.category);
-    const todas = cats.flatMap(cat => cat.prompts.map(prompt => ({ cat, prompt })));
-    this.plan = barajar(todas).slice(0, this.settings.rounds);
+    // Se reparten las rondas entre las categorías elegidas, por turnos y en orden aleatorio,
+    // para que no salgan tres seguidas de la misma.
+    const cats = this.bank.categories.filter(c => this.settings.categories.includes(c.id));
+    const mazos = barajar(cats).map(cat => barajar(cat.prompts).map(prompt => ({ cat, prompt })));
+    this.plan = [];
+    while (this.plan.length < this.settings.rounds && mazos.some(m => m.length)) {
+      for (const m of barajar(mazos)) if (m.length && this.plan.length < this.settings.rounds) this.plan.push(m.pop());
+    }
     for (const p of this.players.values()) {
       p.resetGame();
       if (p.connected) p.activeRound = 1; // en la primera ronda cuentan todos los que están

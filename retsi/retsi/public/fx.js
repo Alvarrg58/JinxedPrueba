@@ -179,3 +179,50 @@ function punto(origen) {
   const r = origen.getBoundingClientRect();
   return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
 }
+
+// Anuncio grande en el centro de la pantalla («¡10 RESPUESTAS!», «¡YA!»…).
+// Los anuncios se ponen en cola para que no se pisen unos a otros.
+let colaHasta = 0;
+export function announce(texto, opciones = {}) {
+  const ahora = performance.now();
+  const espera = Math.max(0, colaHasta - ahora);
+  colaHasta = ahora + espera + 700;
+  if (espera > 2500) return; // si hay demasiados en cola, se descarta
+  setTimeout(() => mostrarAnuncio(texto, opciones), espera);
+}
+let anuncioActual = null;
+function mostrarAnuncio(texto, { color = '#ffc43d', sub = '' } = {}) {
+  if (anuncioActual?.isConnected) {
+    const viejo = anuncioActual;
+    viejo.classList.add('leaving');
+    setTimeout(() => viejo.remove(), 160);
+  }
+  const el = document.createElement('div');
+  anuncioActual = el;
+  el.className = 'announce';
+  el.style.setProperty('--c', color);
+  el.innerHTML = '';
+  const t = document.createElement('div');
+  t.className = 'announce-text';
+  t.textContent = texto;
+  el.append(t);
+  if (sub) { const s = document.createElement('div'); s.className = 'announce-sub'; s.textContent = sub; el.append(s); }
+  overlay().append(el);
+  setTimeout(() => el.remove(), 1500);
+}
+
+// Golpe con onda expansiva (inicio de ronda).
+export function slam(texto = '¡YA!') {
+  const cap = overlay();
+  if (!reducido()) {
+    for (let i = 0; i < 2; i++) {
+      const r = document.createElement('div');
+      r.className = 'shockwave';
+      r.style.animationDelay = `${i * 120}ms`;
+      cap.append(r);
+      setTimeout(() => r.remove(), 900);
+    }
+  }
+  announce(texto, { color: '#ffc43d' });
+  shake(undefined, true);
+}

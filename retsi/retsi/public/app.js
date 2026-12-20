@@ -1,6 +1,7 @@
 // Cliente de Retsi. Sin frameworks: un WebSocket, un render por fase, sonidos y efectos.
 import { sfx } from './sfx.js';
 import * as fx from './fx.js';
+import { montarLaterales } from './rails.js';
 import { renderAvatar, aleatorio, normalizar, CATEGORIAS, PALETAS } from './avatar.js';
 
 const RAREZAS = ['Común', 'Poco común', 'Rara', 'Épica', 'Primordial'];
@@ -162,8 +163,7 @@ function conectar() {
   });
   ws.addEventListener('close', ev => {
     $net.className = 'net off';
-    if (ev.code === 4000) { toast('Has abierto la partida en otra pestaña.', 'error'); return; }
-    if (ev.code === 4001) return;
+    if (ev.code === 4000) { otraPestana(); return; }
     const espera = Math.min(8000, 500 * 2 ** reintentos++);
     setTimeout(conectar, espera);
   });
@@ -247,6 +247,8 @@ function pintar() {
   const fase = estado ? estado.phase : 'home';
   const clave = estado ? `${fase}:${estado.round?.n ?? 0}` : 'home';
   $roomChip.hidden = !estado;
+  document.getElementById('leave').hidden = !estado;
+  document.body.dataset.fase = estado ? estado.phase : 'home';
   if (estado) $roomChip.textContent = estado.code;
   if (clave !== vista) {
     const faseAntes = vista.split(':')[0];
@@ -265,7 +267,8 @@ function pintar() {
     const conCortina = faseAntes && faseAntes !== fase && !(faseAntes === 'intro' && fase === 'playing');
     if (fase === 'reveal' && faseAntes === 'playing') sfx.timeUp();
     else if (conCortina) sfx.whoosh(fase !== 'lobby');
-    if (fase === 'playing' && faseAntes === 'intro') sfx.count(0);
+    document.body.classList.remove('hurry', 'on-fire');
+    if (fase === 'playing' && faseAntes === 'intro') { sfx.slam(); sfx.count(0); setTimeout(() => fx.slam('¡YA!'), 30); }
     if (conCortina) fx.wipe(construir, fase === 'podium' ? 'var(--warn)' : fase === 'reveal' ? 'var(--r3)' : 'var(--accent)');
     else construir();
     return;
@@ -331,6 +334,11 @@ function teclado(input) {
     else if (e.data === ' ') sfx.key('space');
     else sfx.key();
     fx.bump(input, 'key-bump');
+    if (!tipo.startsWith('delete') && input.closest('.answer-form')) {
+      const r = input.getBoundingClientRect();
+      const x = Math.min(r.right - 20, r.left + 18 + input.value.length * 10.5);
+      fx.burst({ x, y: r.top + r.height / 2 }, { color: ['#9e7bff', '#fff', '#4aa8ff'], n: 3, fuerza: 0.28 });
+    }
   });
 }
 
@@ -352,7 +360,7 @@ function listaJugadores(opciones = {}) {
       opciones.contador && p.done ? h('span', { class: 'done pop', title: '¡Ya terminó!' }, '✓') : null,
       opciones.puntos ? h('span', { class: 'score', 'data-score': p.id }, fmt(opciones.puntosDesde?.get(p.id) ?? p.score)) : null,
       opciones.echar && soyHost() && p.id !== estado.meId
-        ? h('button', { class: 'btn small ghost', title: `Sacar a ${p.name}`, onclick: () => { if (confirm(`¿Sacar a ${p.name} de la sala?`)) enviar({ t: 'kick_player', playerId: p.id }); } }, '✕')
+        ? h('button', { class: 'btn small ghost', title: `Sacar a ${p.name}`, onclick: async () => { if (await confirmar(`¿Sacar a ${p.name} de la sala?`, { ok: 'Sacar', peligro: true })) enviar({ t: 'kick_player', playerId: p.id }); } }, '✕')
         : null,
     ));
   }
@@ -369,7 +377,7 @@ function pantallaSala() {
     try { await navigator.clipboard.writeText(enlace); toast('Enlace copiado. ¡Pásaselo a tus amigos!'); sfx.done(); fx.burst(b, { color: ['#fff', '#9e7bff'], n: 10 }); }
     catch { prompt('Copia este enlace:', enlace); }
   };
-  const salir = () => { enviar({ t: 'leave' }); sfx.leave(); salirAInicio(); };
+  const salir = () => abandonar();
   const codigo = h('div', { class: 'code-big' }, [...estado.code].map((l, i) => h('span', { class: 'letter', style: `animation-delay:${i * 80}ms` }, l)));
   later(() => [...codigo.children].forEach((_, i) => later(() => sfx.pop(i * 2), i * 80)), 50);
 
@@ -396,12 +404,12 @@ function pantallaSala() {
     escena.replaceChildren(escenario());
     jugadores.replaceChildren(listaJugadores({ echar: true }), h('p', { class: 'muted' }, `${estado.players.length} de 20 jugadores`));
     const cats = estado.categories || [];
-    const nombreCat = s.category === 'mix' ? 'Mezcla de todo' : (cats.find(c => c.id === s.category)?.name ?? s.category);
+    const mandar = cambios => enviar({ t: 'update_settings', ...s, ...cambios });
+    const chips = selectorCategorias(cats, s.categories, soyHost() ? lista => mandar({ categories: lista }) : null);
     if (soyHost()) {
       const sel = (opciones, valor, cambio) => h('select', { onchange: e => cambio(e.target.value) }, opciones.map(([v, t]) => h('option', { value: v, selected: String(v) === String(valor) }, t)));
-      const mandar = cambios => enviar({ t: 'update_settings', ...s, ...cambios });
       ajustes.replaceChildren(
-        h('div', {}, h('label', {}, 'Categoría'), sel([['mix', 'Mezcla de todo'], ...cats.map(c => [c.id, c.name])], s.category, v => mandar({ category: v }))),
+        chips,
         h('div', {}, h('label', {}, 'Rondas'), sel(estado.options.rounds.map(n => [n, `${n} rondas`]), s.rounds, v => mandar({ rounds: Number(v) }))),
         h('div', {}, h('label', {}, 'Tiempo por ronda'), sel(estado.options.times.map(n => [n, `${n} segundos`]), s.roundTime, v => mandar({ roundTime: Number(v) }))),
       );
@@ -413,7 +421,7 @@ function pantallaSala() {
         return el;
       };
       ajustes.replaceChildren(
-        h('div', {}, h('label', {}, 'Categoría'), val(nombreCat, 'category')),
+        chips,
         h('div', {}, h('label', {}, 'Rondas'), val(s.rounds, 'rounds')),
         h('div', {}, h('label', {}, 'Tiempo por ronda'), val(`${s.roundTime} s`, 'roundTime')),
       );
@@ -450,6 +458,8 @@ function pantallaIntro() {
 
 let combo = 0;
 let ultimoAcierto = 0;
+let validosRonda = 0;
+const HITOS = { 5: '¡5 RESPUESTAS!', 10: '¡10! IMPARABLE', 15: '¡15! BESTIAL', 20: '¡20! LEYENDA', 25: '¡25! DIOS DEL TECLADO', 30: '¡30! ¿ERES HUMANO?' };
 
 function pantallaRonda() {
   const r = estado.round;
@@ -466,6 +476,7 @@ function pantallaRonda() {
   const resumen = h('span', { class: 'muted' });
   const puntos = h('strong', { class: 'my-points' }, '0');
   combo = 0;
+  validosRonda = 0;
   teclado(input);
 
   form.addEventListener('submit', e => {
@@ -503,7 +514,13 @@ function pantallaRonda() {
     if (s !== ultimoSeg) {
       ultimoSeg = s;
       segundos.textContent = s;
-      if (s <= 5 && s > 0) { sfx.tick(s <= 3); fx.bump(segundos, 'count-pop'); segundos.classList.add('urgent'); }
+      if (s <= 5 && s > 0) {
+        sfx.tick(s <= 3);
+        sfx.heartbeat();
+        fx.bump(segundos, 'count-pop');
+        segundos.classList.add('urgent');
+        document.body.classList.add('hurry');
+      }
     }
     if (quedan <= 0) input.disabled = true;
   };
@@ -557,25 +574,33 @@ function feedback(msg) {
     fx.burst(origen, { color: [fx.colorRareza(r), '#fff'], n: 6 + r * 6, fuerza: 0.7 + r * 0.3, forma: r >= 3 ? 'star' : 'dot' });
     fx.bump(form, 'glow-ok');
     form.style.setProperty('--glow', fx.colorRareza(r));
-    if (r === 3) { fx.flash('#b36bff', 0.25); fx.shake(undefined, false); }
+    if (r === 3) { fx.flash('#b36bff', 0.25); fx.shake(undefined, false); fx.announce('¡ÉPICA!', { color: '#b36bff', sub: msg.answer }); }
     if (r === 4) {
       fx.flash('#ffc43d', 0.45);
       fx.shake(undefined, true);
-      const pr = document.querySelector('.prompt')?.getBoundingClientRect();
-      fx.floatText({ x: pr ? pr.left + pr.width / 2 : innerWidth / 2, y: pr ? pr.top + pr.height / 2 : innerHeight * 0.2 }, '¡PRIMORDIAL!', { color: '#ffc43d', grande: true });
+      fx.announce('¡PRIMORDIAL!', { color: '#ffc43d', sub: msg.answer });
     }
+    validosRonda++;
+    if (HITOS[validosRonda]) {
+      const nivel = validosRonda / 5;
+      setTimeout(() => { fx.announce(HITOS[validosRonda] ?? HITOS[nivel * 5], { color: ['#3ddc97', '#4aa8ff', '#b36bff', '#ffc43d', '#ff6b81', '#ffc43d'][nivel - 1] }); sfx.milestone(nivel); perro?.hype(nivel >= 2); }, 180);
+    }
+    if (r >= 3) perro?.hype(r === 4);
+    if (combo === 3) { sfx.fire(); fx.announce('🔥 EN RACHA', { color: '#ff7a59' }); }
+    if (combo >= 3) document.body.classList.add('on-fire');
     if (combo >= 2) {
       comboEl.hidden = false;
       comboEl.textContent = `×${combo + 1} combo`;
       comboEl.className = `combo lvl${Math.min(4, Math.floor(combo / 2))}`;
       fx.bump(comboEl, 'combo-pop');
       clearTimeout(feedback.ct);
-      feedback.ct = setTimeout(() => { comboEl.hidden = true; }, 5000);
+      feedback.ct = setTimeout(() => { comboEl.hidden = true; document.body.classList.remove('on-fire'); }, 5000);
     }
   } else if (msg.status === 'invalid') {
     sfx.invalid();
     combo = 0;
     comboEl.hidden = true;
+    document.body.classList.remove('on-fire');
     fx.bump(form, 'shake');
     fx.bump(form, 'glow-bad');
   } else if (msg.status === 'repeated') {
@@ -619,7 +644,7 @@ function pantallaResultados() {
     ganancias.push([ganancia, fila.roundPoints, fin]);
     filas.append(h('div', { class: 'result-row slide-up', style: `animation-delay:${filaDelay}ms` },
       h('div', { class: 'head' },
-        h('div', { class: 'row' }, avatar(p), h('strong', {}, fila.name), h('span', { class: 'muted' }, `${fila.items.length} respuestas`)),
+        h('div', { class: 'row' }, avatar(p), h('strong', {}, fila.name), h('span', { class: 'muted' }, `${fila.items.length} ${fila.items.length === 1 ? 'respuesta' : 'respuestas'}`)),
         ganancia,
       ),
       fila.items.length
@@ -649,6 +674,25 @@ function pantallaResultados() {
       const p = estado.players.find(x => x.id === id);
       if (p) fx.countUp(el, marcadorAntes.get(id) ?? p.score, p.score, 1000);
     });
+    // ¿Quién sube y quién baja? Flechas en la clasificación y aviso si adelantas a alguien.
+    const orden = m => [...estado.players].sort((x, y) => (m(y) - m(x)) || x.name.localeCompare(y.name)).map(x => x.id);
+    const antes = orden(x => marcadorAntes.get(x.id) ?? 0);
+    const ahora = orden(x => x.score);
+    if (r.n > 1) clasificacion.querySelectorAll('.player').forEach(li => {
+      const id = li.dataset.id;
+      const delta = antes.indexOf(id) - ahora.indexOf(id);
+      if (delta) li.append(h('span', { class: `rank-delta ${delta > 0 ? 'up' : 'down'}` }, `${delta > 0 ? '▲' : '▼'}${Math.abs(delta)}`));
+    });
+    const mio = estado.meId;
+    const d = antes.indexOf(mio) - ahora.indexOf(mio);
+    if (r.n > 1 && d > 0) {
+      const adelantados = antes.slice(ahora.indexOf(mio), antes.indexOf(mio)).filter(x => x !== mio).map(x => estado.players.find(p => p.id === x)?.name).filter(Boolean);
+      later(() => {
+        sfx.rankUp();
+        fx.announce(ahora.indexOf(mio) === 0 ? '👑 ¡VAS PRIMERO!' : `▲ PUESTO ${ahora.indexOf(mio) + 1}`, { color: '#3ddc97', sub: adelantados.length ? `Adelantas a ${adelantados.join(', ')}` : '' });
+        perro?.hype(true);
+      }, 900);
+    } else if (r.n > 1 && d < 0) later(() => sfx.rankDown(), 900);
   }, finChips + 400);
 
   $app.append(h('section', { class: 'stack' },
@@ -874,6 +918,102 @@ function escenario() {
   return el;
 }
 
+// ---------- categorías, confirmaciones y salir ----------
+
+const ICONO_CATEGORIA = { minecraft: '⛏️', 'star-wars': '🌌', anime: '🍥', videojuegos: '🎮', superheroes: '🦸', geografia: '🌍', historia: '🏛️', 'videojuegos-rts': '🏰' };
+
+// Fichas de categorías: se pueden marcar varias, nunca ninguna. Sin `cambiar`, solo se muestran.
+function selectorCategorias(cats, elegidas, cambiar) {
+  const todas = elegidas.length === cats.length;
+  const antes = anterior?.settings?.categories;
+  const caja = h('div', { class: `cat-picker${cambiar ? '' : ' readonly'}` },
+    h('div', { class: 'row', style: 'justify-content:space-between' },
+      h('label', { style: 'margin:0' }, `Categorías · ${todas ? 'todas' : `${elegidas.length} de ${cats.length}`}`),
+      cambiar ? h('button', { class: 'btn small ghost', type: 'button', onclick: () => { sfx.select(); cambiar(todas ? [cats[0].id] : cats.map(c => c.id)); } }, todas ? 'Quitar todas' : 'Marcar todas') : null,
+    ),
+  );
+  const fichas = h('div', { class: 'cat-chips' });
+  cats.forEach((c, i) => {
+    const on = elegidas.includes(c.id);
+    const cambio = antes && antes.includes(c.id) !== on;
+    const b = h('button', {
+      class: `cat-chip${on ? ' on' : ''}${cambio ? ' changed' : ''}`, type: 'button', 'aria-pressed': String(on), disabled: !cambiar,
+      title: `${c.name} · ${c.prompts} consignas`,
+      onclick: e => {
+        if (on && elegidas.length === 1) { sfx.invalid(); fx.bump(e.currentTarget, 'shake'); toast('Tiene que quedar al menos una categoría.'); return; }
+        const lista = on ? elegidas.filter(x => x !== c.id) : [...elegidas, c.id];
+        on ? sfx.leave() : sfx.pop(i + 4);
+        if (!on) fx.burst(e.currentTarget, { color: ['#fff', '#ffc43d', '#9e7bff'], n: 10, fuerza: 0.6 });
+        cambiar(lista);
+      },
+    }, h('span', { class: 'cat-ico' }, ICONO_CATEGORIA[c.id] || '✨'), h('span', {}, c.name), on ? h('span', { class: 'cat-check' }, '✓') : null);
+    fichas.append(b);
+  });
+  caja.append(fichas);
+  if (!cambiar && antes && antes.join() !== elegidas.join()) sfx.select();
+  return caja;
+}
+
+// Ventana de confirmación propia (sin el confirm() del navegador).
+function confirmar(texto, { ok = 'Sí', cancelar = 'Cancelar', peligro = false, detalle = '' } = {}) {
+  return new Promise(resolve => {
+    const cerrar = v => { fondo.classList.add('closing'); setTimeout(() => fondo.remove(), 180); document.removeEventListener('keydown', tecla); resolve(v); };
+    const tecla = e => { if (e.key === 'Escape') cerrar(false); if (e.key === 'Enter') cerrar(true); };
+    const fondo = h('div', { class: 'modal-back', onclick: e => { if (e.target === fondo) cerrar(false); } },
+      h('div', { class: 'modal confirm', role: 'alertdialog', 'aria-modal': 'true' },
+        h('h2', {}, texto),
+        detalle ? h('p', { class: 'muted' }, detalle) : null,
+        h('div', { class: 'row', style: 'justify-content:flex-end' },
+          h('button', { class: 'btn ghost', type: 'button', onclick: () => { sfx.leave(); cerrar(false); } }, cancelar),
+          h('button', { class: `btn ${peligro ? 'danger' : 'gold'}`, type: 'button', onclick: () => cerrar(true) }, ok),
+        ),
+      ),
+    );
+    document.body.append(fondo);
+    document.addEventListener('keydown', tecla);
+    sfx.whoosh();
+    fondo.querySelector('.btn:last-child').focus();
+  });
+}
+
+// Salir de la sala (desde cualquier fase), con confirmación si hay partida en marcha.
+async function abandonar() {
+  if (!estado) { volverAlInicio(); return; }
+  const enPartida = ['intro', 'playing', 'reveal'].includes(estado.phase);
+  const ok = await confirmar(enPartida ? '¿Abandonar la partida?' : '¿Salir de la sala?', {
+    ok: enPartida ? 'Abandonar' : 'Salir', peligro: true,
+    detalle: enPartida ? 'Perderás tus puntos de esta partida. Podrás volver a entrar con el código, pero empezarás de cero.' : 'Podrás volver a entrar con el mismo código.',
+  });
+  if (!ok) return;
+  enviar({ t: 'leave' });
+  sfx.leave();
+  salirAInicio();
+}
+
+function volverAlInicio() {
+  history.replaceState(null, '', '/');
+  vista = '';
+  pintar();
+}
+
+// La misma partida se ha abierto en otra pestaña: esta se queda en pausa hasta que el jugador quiera.
+function otraPestana() {
+  $app.replaceChildren(h('section', { class: 'intro' }, h('div', { class: 'card stack center', style: 'max-width:440px' },
+    h('h2', {}, 'Retsi está abierto en otra pestaña'),
+    h('p', { class: 'muted' }, 'Solo puedes jugar desde una pestaña a la vez.'),
+    h('button', { class: 'btn gold', onclick: () => { vista = ''; conectar(); } }, 'Jugar en esta pestaña'),
+  )));
+  vista = 'otra';
+}
+
+document.getElementById('leave').addEventListener('click', abandonar);
+document.querySelector('.logo').addEventListener('click', e => {
+  e.preventDefault();
+  if (estado) abandonar();
+  else volverAlInicio();
+});
+
 // ---------- arranque ----------
+const perro = montarLaterales();
 pintar();
 conectar();
