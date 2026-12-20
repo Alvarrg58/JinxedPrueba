@@ -1,0 +1,23 @@
+{
+  "name": "retsi",
+  "version": "0.1.0",
+  "description": "Retsi: juego multijugador de respuestas en tiempo real",
+  "main": "server/index.js",
+  "directories": {
+    "test": "test"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js",
+    "test": "node test/simulate.js"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "ws": "^8.23.4"
+  },
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=20"
+  }
+}

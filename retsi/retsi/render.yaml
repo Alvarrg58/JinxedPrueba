@@ -1,0 +1,14 @@
+# Blueprint de Render: crea el servicio web gratuito con un clic (New → Blueprint).
+services:
+  - type: web
+    name: retsi
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"

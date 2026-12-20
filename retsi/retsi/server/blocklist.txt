@@ -1,0 +1,29 @@
+# Palabras prohibidas en los apodos (una por línea). Se comparan sin tildes ni espacios
+# y deshaciendo sustituciones como 4→a o 0→o, así que «n4zi» también se bloquea.
+# Añadid lo que haga falta; las líneas que empiezan por # se ignoran.
+nazi
+hitler
+negrata
+sudaca
+maricon
+marica
+puta
+puto
+zorra
+gilipollas
+subnormal
+retrasado
+mongolo
+cabron
+follar
+polla
+coño
+nigger
+nigga
+faggot
+retard
+whore
+bitch
+rape
+violador
+kkk
