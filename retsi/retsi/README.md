@@ -1,4 +1,4 @@
-# Retsi · v0.4
+# Retsi · v0.5
 
 Nuestro juego, inspirado en Jinxed: sale una consigna («Nombra un bioma de Minecraft») y todos los jugadores escriben a la vez todas las respuestas que se les ocurran. Cuanto más rara la respuesta, más puntos. Si dos personas ponen la misma, **¡Jinx!**, y se reparten los puntos.
 
@@ -11,9 +11,9 @@ Nuestro juego, inspirado en Jinxed: sale una consigna («Nombra un bioma de Mine
 - Podio final con premios: mejor respuesta, más respuestas únicas, más veces Jinxed y más respuestas válidas.
 - Si se te cae la conexión, vuelves a la partida con tus puntos (90 s de margen).
 - Avatares de cuerpo completo, estilo chibi friki y totalmente personalizables: 12 tonos de piel (también orco, alienígena, androide…), 10 peinados, 10 ojos, 9 bocas, 11 extras para la cara, 6 orejas, 12 cascos y sombreros, 10 trajes, 6 piernas, 5 calzados, 7 cosas a la espalda, 12 objetos y 7 mascotas, con colores de pelo, principal y de acento. Todo son diseños propios dibujados en SVG (`public/avatar.js`), sin personajes con derechos de autor. Se ven en la sala, en la ronda, en los resultados y en el podio.
-- Durante la partida, a la derecha está Oscar en 3D posando (se puede girar arrastrando y, si le haces clic, da una vuelta) y a la izquierda una tragaperras con fichas de mentira. Ninguno influye en la partida; las fichas se guardan en el navegador.
+- Durante la partida, a la derecha está Oscar posando. En ordenadores con tarjeta gráfica sale en 3D (se puede girar arrastrando y, si le haces clic, da una vuelta); en móviles y equipos sin aceleración gráfica sale una imagen ya renderizada que se balancea, para no gastar batería. No influye en la partida.
 - Botón «Salir» en la cabecera en cualquier momento (con confirmación si hay partida en marcha). El logo también vuelve al inicio.
-- Sonidos y animaciones: teclado mecánico al escribir, acordes que crecen con la rareza y con el combo de aciertos seguidos, «boing» de Jinx, cuenta atrás, reloj en los últimos segundos, fanfarria y confeti en el podio, cortinillas entre pantallas, racha «en llamas», anuncios al llegar a 5, 10, 15… respuestas, latido y viñeta roja en los últimos segundos, onda expansiva al empezar cada ronda y flechas cuando subes o bajas en la clasificación. Botón de silencio y volumen arriba a la derecha.
+- Sonidos y animaciones: teclado mecánico al escribir, acordes que crecen con la rareza y con el combo de aciertos seguidos, «boing» de Jinx, cuenta atrás, reloj en los últimos segundos, fanfarria y confeti en el podio, racha «en llamas», anuncios al llegar a 5, 10, 15… respuestas, latido y viñeta roja en los últimos segundos, onda expansiva al empezar cada ronda y flechas cuando subes o bajas en la clasificación. Botón de silencio y volumen arriba a la derecha.
 
 ## Cómo está hecho
 
@@ -64,6 +64,13 @@ Cada vez que hagáis `git push`, Render vuelve a desplegar solo.
    ```
    Respetad el formato de la hoja: una fila «Consigna N: texto», la cabecera Respuesta | Rareza | Alias y las respuestas; los alias van separados por «; ».
 3. `npm test` para comprobar que todo se reconoce, y `git push`.
+
+## Rendimiento
+
+- El servidor lee y comprime (Brotli y gzip) todos los archivos de `public/` al arrancar, los sirve desde memoria y responde 304 con ETag si el navegador ya los tiene.
+- El estado de la sala se serializa una sola vez por envío y, durante la ronda, los avisos de «X lleva N respuestas» se agrupan en un envío cada 60 ms.
+- En el navegador, los avatares dibujados se guardan en caché, las listas de jugadores solo se repintan si cambian, las animaciones usan transformaciones (sin recalcular el diseño) y hay un tope de partículas a la vez.
+- El visor 3D va a 30 fps, solo se descarga si el dispositivo tiene GPU y pantalla grande, y se para cuando no se ve.
 
 ## Protocolo del WebSocket
 

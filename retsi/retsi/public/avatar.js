@@ -318,9 +318,22 @@ export function normalizar(av) {
 }
 
 // ---------- render ----------
-let uid = 0;
+// Caché de SVG ya dibujados: en la sala y en la ronda se repintan las listas a menudo
+// y dibujar cada avatar desde cero cada vez es lo más caro del cliente.
+const cache = new Map();
+const MAX_CACHE = 400;
 export function renderAvatar(cfg, { vista = 'cuerpo', clase = '', titulo = '' } = {}) {
   const a = normalizar(cfg);
+  const clave = `${vista}|${clase}|${titulo}|${CLAVES.map(k => a[k]).join('.')}`;
+  const hecho = cache.get(clave);
+  if (hecho) return hecho;
+  const svg = dibujar(a, vista, clase, titulo);
+  if (cache.size >= MAX_CACHE) cache.delete(cache.keys().next().value);
+  cache.set(clave, svg);
+  return svg;
+}
+
+function dibujar(a, vista, clase, titulo) {
   const piel = PALETAS.piel[a.piel];
   const c = {
     piel,
@@ -377,12 +390,11 @@ export function renderAvatar(cfg, { vista = 'cuerpo', clase = '', titulo = '' } 
     objDelante ? objeto : '',
   ].join('');
 
-  const id = `av${++uid}`;
   const vb = vista === 'cabeza' ? '22 0 156 156' : '0 0 200 300';
   const contenido = vista === 'cabeza'
     ? `<g stroke="${O}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">${atras}${cuello}${cabezaSvg}</g>`
     : `<g stroke="${O}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">${cuerpo}<g class="av-head">${cabezaSvg}</g><g transform="translate(26 222) scale(1.22) translate(-26 -222)">${MASCOTA[a.mascota][1](c)}</g></g>`;
-  return `<svg class="avatar-svg ${clase}" viewBox="${vb}" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="${id}"><title id="${id}">${titulo ? escapar(titulo) : 'Avatar'}</title>${contenido}</svg>`;
+  return `<svg class="avatar-svg ${clase}" viewBox="${vb}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${titulo ? escapar(titulo) : 'Avatar'}">${contenido}</svg>`;
 }
 
 function escapar(s) {

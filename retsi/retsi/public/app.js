@@ -231,6 +231,14 @@ function sonidosDeCambios() {
 
 // ---------- pantallas ----------
 
+// Resumen de lo que se ve de cada jugador, para no repintar listas que no han cambiado.
+function firmaJugadores(modo) {
+  return estado.hostId + '|' + estado.players.map(p => [
+    p.id, p.name, p.connected ? 1 : 0, JSON.stringify(p.avatar),
+    modo === 'ronda' ? `${p.count}.${p.done ? 1 : 0}.${p.active ? 1 : 0}` : '',
+  ].join(':')).join(',');
+}
+
 const actualizar = new Set();
 function alActualizar(fn) { actualizar.clear(); actualizar.add(fn); fn(); }
 
@@ -257,20 +265,17 @@ function pintar() {
     const construir = () => {
       limpiarTimers();
       $app.replaceChildren();
-      $app.classList.remove('enter');
-      void $app.offsetWidth;
-      $app.classList.add('enter');
+      fx.bump($app, 'enter');
       const f = estado ? estado.phase : 'home';
       (PANTALLAS[f] || PANTALLAS.home)();
     };
-    // Transiciones: cortinilla entre fases grandes; la ronda empieza sin cortinilla tras la cuenta atrás.
-    const conCortina = faseAntes && faseAntes !== fase && !(faseAntes === 'intro' && fase === 'playing');
-    if (fase === 'reveal' && faseAntes === 'playing') sfx.timeUp();
-    else if (conCortina) sfx.whoosh(fase !== 'lobby');
+    // Transición: la pantalla nueva entra con un fundido suave (sin cortinilla).
+    const cambioDeFase = faseAntes && faseAntes !== fase && !(faseAntes === 'intro' && fase === 'playing');
     document.body.classList.remove('hurry', 'on-fire');
+    if (fase === 'reveal' && faseAntes === 'playing') sfx.timeUp();
+    else if (cambioDeFase) sfx.whoosh(fase !== 'lobby');
     if (fase === 'playing' && faseAntes === 'intro') { sfx.slam(); sfx.count(0); setTimeout(() => fx.slam('¡YA!'), 30); }
-    if (conCortina) fx.wipe(construir, fase === 'podium' ? 'var(--warn)' : fase === 'reveal' ? 'var(--r3)' : 'var(--accent)');
-    else construir();
+    construir();
     return;
   }
   actualizar.forEach(fn => fn());
@@ -334,11 +339,6 @@ function teclado(input) {
     else if (e.data === ' ') sfx.key('space');
     else sfx.key();
     fx.bump(input, 'key-bump');
-    if (!tipo.startsWith('delete') && input.closest('.answer-form')) {
-      const r = input.getBoundingClientRect();
-      const x = Math.min(r.right - 20, r.left + 18 + input.value.length * 10.5);
-      fx.burst({ x, y: r.top + r.height / 2 }, { color: ['#9e7bff', '#fff', '#4aa8ff'], n: 3, fuerza: 0.28 });
-    }
   });
 }
 
@@ -401,8 +401,13 @@ function pantallaSala() {
 
   alActualizar(() => {
     const s = estado.settings;
-    escena.replaceChildren(escenario());
-    jugadores.replaceChildren(listaJugadores({ echar: true }), h('p', { class: 'muted' }, `${estado.players.length} de 20 jugadores`));
+    // Solo se repintan el escenario y la lista si ha cambiado algo de los jugadores.
+    const firma = firmaJugadores('lobby');
+    if (firma !== escena.dataset.firma) {
+      escena.dataset.firma = firma;
+      escena.replaceChildren(escenario());
+      jugadores.replaceChildren(listaJugadores({ echar: true }), h('p', { class: 'muted' }, `${estado.players.length} de 20 jugadores`));
+    }
     const cats = estado.categories || [];
     const mandar = cambios => enviar({ t: 'update_settings', ...s, ...cambios });
     const chips = selectorCategorias(cats, s.categories, soyHost() ? lista => mandar({ categories: lista }) : null);
@@ -494,8 +499,8 @@ function pantallaRonda() {
       h('div', { class: 'row', style: 'justify-content:space-between' }, h('span', { class: 'category-pill' }, r.category), h('h3', {}, `Ronda ${r.n} de ${r.total}`)),
       h('div', { class: 'prompt zoom-in' }, r.prompt),
       h('div', { class: 'row' }, timer, segundos),
-      h('div', { class: 'input-wrap' }, form, comboEl),
-      aviso,
+      form,
+      h('div', { class: 'feedback-row' }, aviso, comboEl),
       h('div', { class: 'row', style: 'justify-content:space-between' }, h('span', {}, resumen, ' ', puntos), terminado),
       mias,
     ),
@@ -508,7 +513,7 @@ function pantallaRonda() {
   let ultimoSeg = null;
   const tic = () => {
     const quedan = Math.max(0, r.endsAt - ahora());
-    barra.style.width = `${(quedan / total) * 100}%`;
+    barra.style.transform = `scaleX(${quedan / total})`;
     timer.classList.toggle('low', quedan < 5000);
     const s = Math.ceil(quedan / 1000);
     if (s !== ultimoSeg) {
@@ -542,7 +547,11 @@ function pantallaRonda() {
     const me = yo();
     terminado.disabled = !!me?.done;
     terminado.textContent = me?.done ? 'Esperando al resto…' : '¡Ya terminé!';
-    lado.replaceChildren(listaJugadores({ contador: true }));
+    const firma = firmaJugadores('ronda');
+    if (firma !== lado.dataset.firma) {
+      lado.dataset.firma = firma;
+      lado.replaceChildren(listaJugadores({ contador: true }));
+    }
   });
 }
 
@@ -569,8 +578,9 @@ function feedback(msg) {
     const r = msg.rarity;
     sfx.valid(r, combo);
     const rect = input.getBoundingClientRect();
-    const origen = { x: rect.left + Math.min(rect.width - 40, 60 + msg.answer.length * 9), y: rect.top + rect.height / 2 };
-    fx.floatText(origen, `+${fmt(PUNTOS[r])}`, { color: fx.colorRareza(r), grande: r >= 3 });
+    // Los puntos salen por encima de la barra, nunca sobre lo que estás escribiendo.
+    const origen = { x: rect.left + Math.min(rect.width - 60, 80 + msg.answer.length * 9), y: rect.top - 8 };
+    fx.floatText(origen, `+${fmt(PUNTOS[r])}`, { color: fx.colorRareza(r), grande: r === 4 });
     fx.burst(origen, { color: [fx.colorRareza(r), '#fff'], n: 6 + r * 6, fuerza: 0.7 + r * 0.3, forma: r >= 3 ? 'star' : 'dot' });
     fx.bump(form, 'glow-ok');
     form.style.setProperty('--glow', fx.colorRareza(r));

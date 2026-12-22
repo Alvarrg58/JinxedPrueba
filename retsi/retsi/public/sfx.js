@@ -324,51 +324,6 @@ export const sfx = {
     const t = ctx.currentTime;
     [76, 72, 67].forEach((n, i) => osc('triangle', nota(n), t + i * 0.07, 0.12, 0.15));
   },
-  // Tragaperras
-  lever() {
-    if (!listo()) return;
-    const t = ctx.currentTime;
-    ruido(t, 0.08, 0.5, { freq: 900, q: 2 });
-    osc('sine', 300, t, 0.15, 0.3, master, { glide: 120 });
-    ruido(t + 0.12, 0.05, 0.35, { freq: 2500, q: 4 });
-  },
-  reelTick() {
-    if (!listo()) return;
-    ruido(ctx.currentTime, 0.015, 0.18, { freq: rnd(3000, 4500), q: 8 });
-  },
-  reelStop(i = 0) {
-    if (!listo()) return;
-    const t = ctx.currentTime;
-    osc('sine', 160 - i * 15, t, 0.1, 0.5, master, { glide: 80 });
-    ruido(t, 0.04, 0.4, { freq: 1500, q: 2 });
-  },
-  coins(n = 8) {
-    if (!listo()) return;
-    const t = ctx.currentTime;
-    for (let i = 0; i < n; i++) {
-      const d = t + i * 0.055 + rnd(0, 0.02);
-      osc('square', nota(rnd(86, 96) | 0), d, 0.06, 0.06);
-      osc('sine', nota(rnd(94, 100) | 0), d + 0.02, 0.08, 0.08);
-    }
-  },
-  jackpot() {
-    if (!listo()) return;
-    const t = ctx.currentTime;
-    const mel = [72, 76, 79, 84, 79, 84, 88, 91];
-    mel.forEach((n, i) => { osc('square', nota(n), t + i * 0.09, 0.12, 0.08); campana(nota(n + 12), t + i * 0.09, 0.2, 0.1); });
-    this.coins(20);
-    ruido(t + 0.7, 0.8, 0.25, { tipo: 'highpass', freq: 5000 });
-  },
-  // Perro: ladrido corto sintetizado.
-  woof() {
-    if (!listo()) return;
-    const t = ctx.currentTime;
-    const f = ctx.createBiquadFilter();
-    f.type = 'bandpass'; f.frequency.value = 900; f.Q.value = 1.5; f.connect(master);
-    osc('sawtooth', 420, t, 0.12, 0.4, f, { glide: 230 });
-    osc('square', 210, t, 0.1, 0.15, f, { glide: 140 });
-    ruido(t, 0.08, 0.2, { freq: 1200, q: 1 });
-  },
   // Fanfarria del podio.
   fanfare() {
     if (!listo()) return;

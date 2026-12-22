@@ -8,6 +8,12 @@
   <meta name="theme-color" content="#1b1033">
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
+  <!-- Precarga de los módulos para que el navegador los pida todos a la vez y no en cascada -->
+  <link rel="modulepreload" href="/app.js">
+  <link rel="modulepreload" href="/sfx.js">
+  <link rel="modulepreload" href="/fx.js">
+  <link rel="modulepreload" href="/avatar.js">
+  <link rel="modulepreload" href="/rails.js">
 </head>
 <body>
   <header class="top">

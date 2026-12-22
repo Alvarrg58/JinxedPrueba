@@ -82,7 +82,8 @@ export class Bank {
 
   // Lista pública de categorías (sin respuestas) para el lobby.
   publicCategories() {
-    return this.categories.map(c => ({ id: c.id, name: c.name, prompts: c.prompts.length }));
+    this._publicas ??= this.categories.map(c => ({ id: c.id, name: c.name, prompts: c.prompts.length }));
+    return this._publicas;
   }
 
   // Devuelve el índice de la respuesta que corresponde al texto, o -1 si no vale.

@@ -27,8 +27,14 @@ export function ripple(boton, ev) {
 }
 
 // Explosión de partículas desde un punto (o desde el centro de un elemento).
+let particulasVivas = 0;
+const MAX_PARTICULAS = 90;
 export function burst(origen, { color = '#ffd54a', n = 14, fuerza = 1, forma = 'dot' } = {}) {
   if (reducido()) return;
+  n = Math.min(n, MAX_PARTICULAS - particulasVivas);
+  if (n <= 0) return;
+  particulasVivas += n;
+  setTimeout(() => { particulasVivas -= n; }, 1000);
   const { x, y } = punto(origen);
   const cap = overlay();
   const colores = Array.isArray(color) ? color : [color];
@@ -76,18 +82,22 @@ export function flash(color = '#ffc43d', fuerza = 0.35) {
 // Temblor de pantalla.
 export function shake(el = document.getElementById('app'), fuerte = false) {
   if (reducido()) return;
-  el.classList.remove('screen-shake', 'screen-shake-strong');
-  void el.offsetWidth;
-  el.classList.add(fuerte ? 'screen-shake-strong' : 'screen-shake');
-  setTimeout(() => el.classList.remove('screen-shake', 'screen-shake-strong'), 500);
+  reiniciarClase(el, fuerte ? 'screen-shake-strong' : 'screen-shake', ['screen-shake', 'screen-shake-strong']);
+}
+
+// Vuelve a lanzar una animación CSS sin forzar un recálculo del diseño (nada de offsetWidth).
+function reiniciarClase(el, clase, quitar = [clase]) {
+  el.classList.remove(...quitar);
+  requestAnimationFrame(() => {
+    el.classList.add(clase);
+    const fin = e => { if (e.target === el || !el.contains(e.target)) { el.classList.remove(clase); el.removeEventListener('animationend', fin); } };
+    el.addEventListener('animationend', fin);
+  });
 }
 
 // Rebote breve de un elemento.
 export function bump(el, clase = 'bump') {
-  if (!el) return;
-  el.classList.remove(clase);
-  void el.offsetWidth;
-  el.classList.add(clase);
+  if (el) reiniciarClase(el, clase);
 }
 
 // Número que sube poco a poco hasta su valor (marcadores).
@@ -158,20 +168,6 @@ export function confetti({ duracion = 4000, cantidad = 180 } = {}) {
   requestAnimationFrame(frame);
 }
 
-// Cortinilla diagonal entre pantallas: llama a `cambiar` cuando tapa la pantalla.
-let enCurso = false;
-export function wipe(cambiar, color = 'var(--accent)') {
-  if (reducido() || enCurso) { cambiar(); return; }
-  enCurso = true;
-  const el = document.createElement('div');
-  el.className = 'wipe';
-  el.style.setProperty('--c', color);
-  overlay().append(el);
-  setTimeout(() => { cambiar(); }, 280);
-  setTimeout(() => { el.remove(); enCurso = false; }, 620);
-}
-export const wipeActivo = () => enCurso;
-
 export const colorRareza = r => COLORES_RAREZA[r] ?? '#fff';
 
 function punto(origen) {
@@ -190,6 +186,20 @@ export function announce(texto, opciones = {}) {
   if (espera > 2500) return; // si hay demasiados en cola, se descarta
   setTimeout(() => mostrarAnuncio(texto, opciones), espera);
 }
+// Zona donde colocar los anuncios sin tapar la barra de escribir: el hueco libre más grande
+// por encima o por debajo de ella. Fuera de la ronda, un poco por encima del centro.
+export function zonaLibre() {
+  const vh = window.visualViewport?.height ?? innerHeight;
+  const form = document.querySelector('.answer-form');
+  if (!form) return { y: vh * 0.4, alto: vh * 0.5 };
+  const cabecera = document.querySelector('.top')?.getBoundingClientRect().bottom ?? 60;
+  const r = form.getBoundingClientRect();
+  const arriba = { y: (cabecera + r.top) / 2, alto: r.top - cabecera };
+  const desde = r.bottom + 40; // deja sitio a la línea de «✓ respuesta»
+  const abajo = { y: desde + Math.min(vh - desde, 320) / 2, alto: vh - desde };
+  return abajo.alto >= arriba.alto ? abajo : arriba;
+}
+
 let anuncioActual = null;
 function mostrarAnuncio(texto, { color = '#ffc43d', sub = '' } = {}) {
   if (anuncioActual?.isConnected) {
@@ -199,6 +209,9 @@ function mostrarAnuncio(texto, { color = '#ffc43d', sub = '' } = {}) {
   }
   const el = document.createElement('div');
   anuncioActual = el;
+  const zona = zonaLibre();
+  el.style.top = `${zona.y}px`;
+  if (zona.alto < 170) el.classList.add('compact');
   el.className = 'announce';
   el.style.setProperty('--c', color);
   el.innerHTML = '';
@@ -218,6 +231,7 @@ export function slam(texto = '¡YA!') {
     for (let i = 0; i < 2; i++) {
       const r = document.createElement('div');
       r.className = 'shockwave';
+      r.style.top = `${zonaLibre().y}px`;
       r.style.animationDelay = `${i * 120}ms`;
       cap.append(r);
       setTimeout(() => r.remove(), 900);

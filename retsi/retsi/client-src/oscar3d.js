@@ -18,12 +18,14 @@ export function montarOscar(raiz, { url = '/models/oscar.glb', alCargar, alPulsa
 
   let renderer;
   try {
-    renderer = new WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
+    const dpr = window.devicePixelRatio || 1;
+    // En pantallas de alta densidad el suavizado sobra (ya hay muchos píxeles) y cuesta mucho.
+    renderer = new WebGLRenderer({ canvas, alpha: true, antialias: dpr < 1.5, powerPreference: 'low-power' });
   } catch {
     aviso.textContent = 'Tu navegador no puede mostrar 3D';
     return { hype() {} };
   }
-  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+  renderer.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1));
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.15;
@@ -96,8 +98,12 @@ export function montarOscar(raiz, { url = '/models/oscar.glb', alCargar, alPulsa
   // Pose: balanceo suave, respiración y algún giro de vez en cuando
   let hypeHasta = 0, hypeInicio = 0, fuerte = false;
   let t0 = performance.now();
+  // Basta con 30 fotogramas por segundo para un balanceo suave, y gasta la mitad de batería.
+  let ultimoFrame = 0;
   const frame = ahora => {
     requestAnimationFrame(frame);
+    if (ahora - ultimoFrame < 32) return;
+    ultimoFrame = ahora;
     if (document.hidden || !canvas.getClientRects().length) return; // no gasta CPU si no se ve
     const t = (ahora - t0) / 1000;
     if (!arrastre) { giroUsuario += inercia; inercia *= 0.92; giroUsuario *= 0.985; }

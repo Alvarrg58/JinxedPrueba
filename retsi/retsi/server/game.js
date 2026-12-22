@@ -258,7 +258,7 @@ class Room {
     lista.push({ idx, at: Date.now() });
     r.subs.set(player.id, lista);
     enviar(player.ws, { t: 'answer_feedback', cid, status: 'valid', text: texto, answer: ans.a, rarity: ans.r });
-    this.broadcast(); // los demás ven cuántas respuestas lleva cada uno
+    this.broadcastSoon(); // los demás ven cuántas respuestas lleva cada uno (agrupado)
   }
 
   // ¿Juega de verdad? Conectado y con actividad en esta ronda o en la anterior.
@@ -390,16 +390,15 @@ class Room {
 
   // ---------- estado para los clientes ----------
 
-  stateFor(player) {
-    const now = Date.now();
+  // Parte del estado que es igual para todos. Se serializa una sola vez por envío.
+  sharedState() {
     const r = this.round;
     const s = {
       t: 'room_state',
       code: this.code,
       phase: this.phase,
       hostId: this.hostId,
-      meId: player.id,
-      serverNow: now,
+      serverNow: Date.now(),
       settings: this.settings,
       players: [...this.players.values()].map(p => ({
         id: p.id,
@@ -417,30 +416,46 @@ class Room {
       s.options = { rounds: CONFIG.roundsOptions, times: CONFIG.timeOptions };
     }
     if (r) {
-      s.round = {
-        n: r.n,
-        total: r.total,
-        category: r.cat.name,
-        prompt: r.prompt.text,
-        startsAt: r.startsAt,
-        endsAt: r.endsAt,
-      };
-      const mias = r.subs.get(player.id) || [];
-      s.me = { answers: mias.map(x => ({ answer: r.prompt.answers[x.idx].a, rarity: r.prompt.answers[x.idx].r })) };
+      s.round = { n: r.n, total: r.total, category: r.cat.name, prompt: r.prompt.text, startsAt: r.startsAt, endsAt: r.endsAt };
     }
     if (this.reveal) s.reveal = this.reveal;
     if (this.podium) s.podium = this.podium;
     return s;
   }
 
+  // Lo que solo ve cada jugador: sus respuestas de la ronda.
+  meFor(player) {
+    const r = this.round;
+    if (!r) return null;
+    const mias = r.subs.get(player.id) || [];
+    return { answers: mias.map(x => ({ answer: r.prompt.answers[x.idx].a, rarity: r.prompt.answers[x.idx].r })) };
+  }
+
+  stateFor(player) {
+    const me = this.meFor(player);
+    return { ...this.sharedState(), meId: player.id, ...(me ? { me } : {}) };
+  }
+
   broadcast() {
+    clearTimeout(this.pendiente);
+    this.pendiente = null;
+    const base = JSON.stringify(this.sharedState()).slice(0, -1);
     for (const p of this.players.values()) {
-      if (p.connected) enviar(p.ws, this.stateFor(p));
+      if (!p.connected || !p.ws || p.ws.readyState !== 1) continue;
+      const me = this.meFor(p);
+      p.ws.send(`${base},"meId":${JSON.stringify(p.id)}${me ? `,"me":${JSON.stringify(me)}` : ''}}`);
     }
+  }
+
+  // Agrupa varios cambios seguidos (muchas respuestas a la vez) en un solo envío.
+  broadcastSoon() {
+    if (this.pendiente) return;
+    this.pendiente = setTimeout(() => this.broadcast(), 60);
   }
 
   destroy() {
     clearTimeout(this.timer);
+    clearTimeout(this.pendiente);
   }
 }
 
