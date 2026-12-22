@@ -1,102 +1,44 @@
-// Laterales de la partida: a la derecha, un perro haciendo el «six seven»; a la izquierda, una
-// tragaperras de fichas de mentira para pasar el rato. Ninguno de los dos influye en la partida.
+// Laterales de la partida: a la derecha, Oscar en 3D posando; a la izquierda, una tragaperras
+// de fichas de mentira para pasar el rato. Ninguno de los dos influye en la partida.
 import { sfx } from './sfx.js';
 import * as fx from './fx.js';
 
-const O = '#1b1033';
-
-// ---------- perro ----------
-// Perrito de dibujos sentado como una persona, con las dos patas delanteras arriba
-// subiendo y bajando por turnos (el gesto del «6-7»).
-const PERRO_SVG = `
-<svg class="dog-svg" viewBox="0 0 200 250" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-  <g stroke="${O}" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round">
-    <ellipse cx="100" cy="238" rx="62" ry="9" fill="#000" opacity=".25" stroke="none"/>
-    <path class="dog-tail" d="M140 200 Q178 196 176 160 Q170 182 142 184Z" fill="#e0a35a"/>
-    <ellipse cx="100" cy="190" rx="46" ry="48" fill="#e0a35a"/>
-    <ellipse cx="100" cy="198" rx="28" ry="34" fill="#fbe7c6" stroke="none"/>
-    <ellipse cx="74" cy="232" rx="20" ry="9" fill="#fbe7c6"/>
-    <ellipse cx="126" cy="232" rx="20" ry="9" fill="#fbe7c6"/>
-    <g class="dog-arm dog-arm-l">
-      <path d="M68 168 Q44 150 40 122" fill="none" stroke="${O}" stroke-width="20"/>
-      <path d="M68 168 Q44 150 40 122" fill="none" stroke="#e0a35a" stroke-width="13"/>
-      <ellipse cx="38" cy="114" rx="16" ry="10" fill="#fbe7c6"/>
-    </g>
-    <g class="dog-arm dog-arm-r">
-      <path d="M132 168 Q156 150 160 122" fill="none" stroke="${O}" stroke-width="20"/>
-      <path d="M132 168 Q156 150 160 122" fill="none" stroke="#e0a35a" stroke-width="13"/>
-      <ellipse cx="162" cy="114" rx="16" ry="10" fill="#fbe7c6"/>
-    </g>
-    <g class="dog-head">
-      <path d="M52 62 Q30 70 34 112 Q48 112 60 92Z" fill="#8a5a2b"/>
-      <path d="M148 62 Q170 70 166 112 Q152 112 140 92Z" fill="#8a5a2b"/>
-      <ellipse cx="100" cy="84" rx="50" ry="46" fill="#e0a35a"/>
-      <ellipse cx="100" cy="104" rx="30" ry="22" fill="#fbe7c6"/>
-      <ellipse cx="80" cy="78" rx="7" ry="8.5" fill="${O}" stroke="none"/>
-      <ellipse cx="120" cy="78" rx="7" ry="8.5" fill="${O}" stroke="none"/>
-      <circle cx="82.5" cy="75" r="2.6" fill="#fff" stroke="none"/>
-      <circle cx="122.5" cy="75" r="2.6" fill="#fff" stroke="none"/>
-      <ellipse cx="100" cy="94" rx="10" ry="7" fill="${O}" stroke="none"/>
-      <path d="M100 101 V108 M88 108 Q100 118 112 108" fill="none" stroke-width="3"/>
-      <path class="dog-tongue" d="M95 112 Q95 128 101 128 Q107 128 106 112Z" fill="#ff7a8a" stroke-width="2.5"/>
-      <ellipse cx="70" cy="98" rx="7" ry="4" fill="#ff9aa8" opacity=".6" stroke="none"/>
-      <ellipse cx="130" cy="98" rx="7" ry="4" fill="#ff9aa8" opacity=".6" stroke="none"/>
-    </g>
-  </g>
-</svg>`;
-
-function montarPerro(raiz) {
-  const bocadillo = document.createElement('div');
-  bocadillo.className = 'dog-bubble';
-  bocadillo.textContent = '6';
-  const perro = document.createElement('button');
-  perro.type = 'button';
-  perro.className = 'dog';
-  perro.title = 'Haz clic';
-  perro.setAttribute('aria-label', 'Perro haciendo el six seven');
-  perro.innerHTML = PERRO_SVG;
-  raiz.append(bocadillo, perro);
-
-  // El bocadillo va al ritmo de las patas: 6… 7… 6… 7…
-  let paso = 0;
-  let rapido = false;
-  const tic = () => {
-    paso++;
-    bocadillo.textContent = paso % 2 ? 'SIX 🖐️' : 'SEVEN 🤚';
-    bocadillo.classList.toggle('alt', paso % 2 === 0);
-    fx.bump(bocadillo, 'bubble-pop');
+// ---------- Oscar ----------
+// Modelo 3D de Oscar posando a la derecha. three.js va en un paquete aparte (oscar3d.bundle.js)
+// que se descarga solo cuando hace falta, para que la portada cargue rápido.
+function montarOscarLateral(raiz) {
+  const escenario = document.createElement('div');
+  escenario.className = 'oscar';
+  const nombre = document.createElement('div');
+  nombre.className = 'oscar-name';
+  nombre.textContent = 'Oscar';
+  raiz.append(escenario, nombre);
+  let modelo = null;
+  let pendiente = null;
+  let cargando = false;
+  const cargar = () => {
+    if (cargando) return;
+    cargando = true;
+    import('./oscar3d.bundle.js').then(m => {
+      modelo = m.montarOscar(escenario, {
+        alPulsar: () => {
+          sfx.whoosh();
+          setTimeout(() => sfx.valid(3), 150);
+          const r = escenario.getBoundingClientRect();
+          fx.burst({ x: r.left + r.width / 2, y: r.top + r.height * 0.3 }, { color: ['#ffc43d', '#ff6b81', '#fff'], n: 18, fuerza: 1.2, forma: 'star' });
+        },
+      });
+      if (pendiente != null) { modelo.hype(pendiente); pendiente = null; }
+    }).catch(() => { escenario.textContent = 'No se ha podido cargar a Oscar'; });
   };
-  let intervalo = setInterval(tic, 450);
-  const ritmo = ms => { clearInterval(intervalo); intervalo = setInterval(tic, ms); };
-
-  const hablar = () => {
-    try {
-      if (!('speechSynthesis' in window)) return;
-      const u = new SpeechSynthesisUtterance('six seven');
-      u.lang = 'en-US';
-      u.rate = 1.15;
-      u.pitch = 1.5;
-      speechSynthesis.cancel();
-      speechSynthesis.speak(u);
-    } catch {}
+  // Se carga en cuanto el lateral se ve por primera vez.
+  const mirar = setInterval(() => { if (raiz.getClientRects().length) { clearInterval(mirar); cargar(); } }, 500);
+  return {
+    hype(fuerte = false) {
+      if (modelo) modelo.hype(fuerte);
+      else pendiente = fuerte;
+    },
   };
-
-  const hype = (fuerte = false) => {
-    if (rapido) return;
-    rapido = true;
-    raiz.classList.add('hype');
-    ritmo(160);
-    sfx.woof();
-    const r = perro.getBoundingClientRect();
-    for (let i = 0; i < (fuerte ? 6 : 3); i++) {
-      setTimeout(() => fx.floatText({ x: r.left + 20 + Math.random() * (r.width - 40), y: r.top + 20 }, Math.random() < 0.5 ? '6' : '7', { color: Math.random() < 0.5 ? '#ffc43d' : '#3ddc97', grande: true }), i * 140);
-    }
-    setTimeout(() => { rapido = false; raiz.classList.remove('hype'); ritmo(450); }, fuerte ? 2600 : 1600);
-  };
-
-  perro.addEventListener('pointerdown', e => e.preventDefault()); // no quita el foco del campo de respuesta
-  perro.addEventListener('click', () => { hablar(); hype(true); });
-  return { hype };
 }
 
 // ---------- tragaperras ----------
@@ -245,7 +187,7 @@ export function montarLaterales({ alTerminarTirada } = {}) {
   izq.setAttribute('aria-label', 'Tragaperras');
   const der = document.createElement('aside');
   der.className = 'rail rail-right';
-  der.setAttribute('aria-label', 'Perro');
+  der.setAttribute('aria-label', 'Oscar');
   const plegar = document.createElement('button');
   plegar.type = 'button';
   plegar.className = 'rail-toggle';
@@ -255,5 +197,5 @@ export function montarLaterales({ alTerminarTirada } = {}) {
   plegar.addEventListener('click', () => { izq.classList.toggle('open'); sfx.select(); });
   document.body.append(izq, der, plegar);
   montarTragaperras(izq, { alTerminar: alTerminarTirada });
-  return montarPerro(der);
+  return montarOscarLateral(der);
 }

@@ -11,7 +11,7 @@ Nuestro juego, inspirado en Jinxed: sale una consigna («Nombra un bioma de Mine
 - Podio final con premios: mejor respuesta, más respuestas únicas, más veces Jinxed y más respuestas válidas.
 - Si se te cae la conexión, vuelves a la partida con tus puntos (90 s de margen).
 - Avatares de cuerpo completo, estilo chibi friki y totalmente personalizables: 12 tonos de piel (también orco, alienígena, androide…), 10 peinados, 10 ojos, 9 bocas, 11 extras para la cara, 6 orejas, 12 cascos y sombreros, 10 trajes, 6 piernas, 5 calzados, 7 cosas a la espalda, 12 objetos y 7 mascotas, con colores de pelo, principal y de acento. Todo son diseños propios dibujados en SVG (`public/avatar.js`), sin personajes con derechos de autor. Se ven en la sala, en la ronda, en los resultados y en el podio.
-- Durante la partida, a la derecha hay un perro haciendo el «six seven» (haz clic en él) y a la izquierda una tragaperras con fichas de mentira. Ninguno influye en la partida; las fichas se guardan en el navegador.
+- Durante la partida, a la derecha está Oscar en 3D posando (se puede girar arrastrando y, si le haces clic, da una vuelta) y a la izquierda una tragaperras con fichas de mentira. Ninguno influye en la partida; las fichas se guardan en el navegador.
 - Botón «Salir» en la cabecera en cualquier momento (con confirmación si hay partida en marcha). El logo también vuelve al inicio.
 - Sonidos y animaciones: teclado mecánico al escribir, acordes que crecen con la rareza y con el combo de aciertos seguidos, «boing» de Jinx, cuenta atrás, reloj en los últimos segundos, fanfarria y confeti en el podio, cortinillas entre pantallas, racha «en llamas», anuncios al llegar a 5, 10, 15… respuestas, latido y viñeta roja en los últimos segundos, onda expansiva al empezar cada ronda y flechas cuando subes o bajas en la clasificación. Botón de silencio y volumen arriba a la derecha.
 
@@ -26,9 +26,10 @@ Nuestro juego, inspirado en Jinxed: sale una consigna («Nombra un bioma de Mine
 | `public/` | El cliente: HTML, CSS y JavaScript sin frameworks. `sfx.js` sintetiza todos los sonidos con Web Audio (no hay archivos de audio) y `fx.js` hace las partículas, el confeti y las transiciones. |
 | `data/bank.json` | El banco de respuestas. **Solo lo lee el servidor**; el navegador nunca lo recibe, así que no se puede hacer trampa mirando el código. |
 | `tools/export_bank.py` | Convierte el Excel de la hoja «Banco de respuestas» en `data/bank.json`. |
+| `public/models/oscar.glb` + `client-src/oscar3d.js` | El modelo 3D de Oscar (exportado del .blend) y el visor hecho con three.js. Si cambias el visor, regenera `public/oscar3d.bundle.js` con `npm run build:oscar`. Para cambiar el modelo, exporta otro .glb desde Blender con el mismo nombre. |
 | `test/simulate.js` | Prueba automática: juega una partida con 3 bots y comprueba puntos, Jinx, mejor jugada y reconexión. |
 
-Única dependencia: la librería `ws`. Hace falta Node 20 o superior.
+Única dependencia para el servidor: la librería `ws` (three.js y esbuild solo hacen falta para regenerar el visor 3D). Hace falta Node 20 o superior.
 
 ## Jugar en local
 

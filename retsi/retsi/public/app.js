@@ -583,9 +583,9 @@ function feedback(msg) {
     validosRonda++;
     if (HITOS[validosRonda]) {
       const nivel = validosRonda / 5;
-      setTimeout(() => { fx.announce(HITOS[validosRonda] ?? HITOS[nivel * 5], { color: ['#3ddc97', '#4aa8ff', '#b36bff', '#ffc43d', '#ff6b81', '#ffc43d'][nivel - 1] }); sfx.milestone(nivel); perro?.hype(nivel >= 2); }, 180);
+      setTimeout(() => { fx.announce(HITOS[validosRonda] ?? HITOS[nivel * 5], { color: ['#3ddc97', '#4aa8ff', '#b36bff', '#ffc43d', '#ff6b81', '#ffc43d'][nivel - 1] }); sfx.milestone(nivel); mascota?.hype(nivel >= 2); }, 180);
     }
-    if (r >= 3) perro?.hype(r === 4);
+    if (r >= 3) mascota?.hype(r === 4);
     if (combo === 3) { sfx.fire(); fx.announce('🔥 EN RACHA', { color: '#ff7a59' }); }
     if (combo >= 3) document.body.classList.add('on-fire');
     if (combo >= 2) {
@@ -690,7 +690,7 @@ function pantallaResultados() {
       later(() => {
         sfx.rankUp();
         fx.announce(ahora.indexOf(mio) === 0 ? '👑 ¡VAS PRIMERO!' : `▲ PUESTO ${ahora.indexOf(mio) + 1}`, { color: '#3ddc97', sub: adelantados.length ? `Adelantas a ${adelantados.join(', ')}` : '' });
-        perro?.hype(true);
+        mascota?.hype(true);
       }, 900);
     } else if (r.n > 1 && d < 0) later(() => sfx.rankDown(), 900);
   }, finChips + 400);
@@ -1014,6 +1014,6 @@ document.querySelector('.logo').addEventListener('click', e => {
 });
 
 // ---------- arranque ----------
-const perro = montarLaterales();
+const mascota = montarLaterales();
 pintar();
 conectar();

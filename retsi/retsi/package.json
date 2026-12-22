@@ -9,7 +9,8 @@
   "scripts": {
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
-    "test": "node test/simulate.js"
+    "test": "node test/simulate.js",
+    "build:oscar": "esbuild client-src/oscar3d.js --bundle --minify --format=esm --target=es2020 --outfile=public/oscar3d.bundle.js"
   },
   "license": "UNLICENSED",
   "dependencies": {
@@ -19,5 +20,9 @@
   "private": true,
   "engines": {
     "node": ">=20"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.187.0"
   }
 }
